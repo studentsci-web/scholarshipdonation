@@ -10,6 +10,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap" media="print" onload="this.media='all';this.onload=null">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap"></noscript>
 <style>
+  /* ต้องมาก่อนทุกกฎที่ตั้ง display เพื่อให้สิ่งที่สคริปต์สั่งซ่อน (เช่น กล่องสรุปตอนไม่มีรายนาม) ซ่อนได้จริง */
+  [hidden] { display: none !important; }
+
   :root {
     --ink: #12273b;
     --ink-soft: #4a5d6e;
