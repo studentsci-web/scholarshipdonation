@@ -7,7 +7,9 @@
 <title>ระบบจัดการ (Admin) บริจาคทุนการศึกษา คณะวิทยาศาสตร์และเทคโนโลยี</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap" rel="stylesheet">
+<!-- โหลดฟอนต์แบบไม่ขวางการแสดงผล: หน้าเว็บขึ้นก่อน แล้วฟอนต์ค่อยมาแทน -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap"></noscript>
 <style>
   :root {
     --ink: #12273b; --ink-soft: #4a5d6e; --teal: #0f6b66; --teal-dark: #0a524e;
@@ -307,6 +309,10 @@
     </div>
     <p class="sub" id="listStatus" role="status" aria-live="polite" style="margin:0 0 10px;font-size:.9375rem"></p>
     <ul class="rows" id="rows"></ul>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <button type="button" class="ghost" id="moreRows" hidden></button>
+      <button type="button" class="ghost" id="loadAll" hidden></button>
+    </div>
     <div class="empty" id="rowsEmpty" hidden><strong>ไม่พบรายการ</strong><span>ลองเปลี่ยนตัวกรองสถานะหรือคำค้นหา</span></div>
     <div class="empty" id="loadErr" hidden role="alert"><strong>ไม่สามารถโหลดรายการได้</strong><span>โปรดตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง</span><br><button type="button" class="btn sm" id="reload" style="margin-top:10px">ลองใหม่</button></div>
   </section>
@@ -361,10 +367,23 @@
 <dialog id="checkDlg" aria-labelledby="chkTitle">
   <div class="dlg-head"><h2 id="chkTitle">ตรวจสอบหลักฐานการโอนเงิน</h2><button type="button" class="x" id="chkX" aria-label="ปิด">×</button></div>
   <div class="dlg-body">
-    <div class="slip"><img id="slipImg" alt="หลักฐานการโอนเงินของผู้บริจาค"><p class="slip-cap" id="slipCap"></p></div>
+    <div class="slip"><img id="slipImg" alt="หลักฐานการโอนเงินของผู้บริจาค"><p class="slip-cap" id="slipCap"></p><p class="slip-cap" id="slipLink"></p></div>
     <dl class="dl" id="chkInfo"></dl>
     <p class="notice" id="chkPublish"></p>
     <p class="notice warn" id="chkLock" hidden></p>
+    <div id="deleteBox" hidden style="border:1px solid var(--danger);border-radius:12px;padding:12px;margin:12px 0">
+      <p class="notice warn" id="delWarn" hidden></p>
+      <p style="margin:0 0 8px;font-weight:600;color:var(--danger)">ลบรายการนี้ออกจากระบบถาวร</p>
+      <p style="margin:0 0 10px;font-size:.9375rem;color:var(--ink-soft)">
+        รายการจะหายจากหน้ารายการ หน้ารายนามผู้บริจาค และยอดรวม ไฟล์สลิปจะถูกย้ายเข้าถังขยะของ Google Drive
+        ระบบเก็บสำเนาของรายการไว้ในชีต Deleted ของไฟล์ฐานข้อมูลเพื่อการตรวจสอบย้อนหลัง และจะไม่นำเลขที่รายการนี้กลับมาใช้ซ้ำ
+      </p>
+      <label for="delConfirmId" style="font-weight:500">พิมพ์เลขที่รายการ <span id="delIdHint"></span> เพื่อยืนยัน</label>
+      <input id="delConfirmId" type="text" inputmode="numeric" autocomplete="off" style="max-width:220px">
+      <label for="delReason" style="font-weight:500;display:block;margin-top:10px">เหตุผลที่ลบ <span style="font-weight:400;color:var(--ink-soft)">(บังคับ บันทึกไว้ในชีต Deleted)</span></label>
+      <textarea id="delReason" maxlength="300" placeholder="เช่น ผู้บริจาคแจ้งยกเลิก ธนาคารคืนเงิน หรือบันทึกซ้ำ"></textarea>
+    </div>
+
     <div id="declineBox" hidden>
       <label for="declineReason" style="font-weight:500">เหตุผลที่ไม่ผ่าน <span style="font-weight:400;color:var(--ink-soft)">(ไม่บังคับ ใช้ในอีเมลแจ้งผลหากกดปุ่ม “แจ้งไม่ผ่าน”)</span></label>
       <textarea id="declineReason" maxlength="300"></textarea>
@@ -372,6 +391,7 @@
     <p class="err" id="chkErr" role="alert"></p>
   </div>
   <div class="dlg-foot">
+    <button type="button" class="btn danger" id="delBtn" style="margin-right:auto">ลบรายการนี้</button>
     <button type="button" class="btn" id="chkClose">ปิด</button>
     <button type="button" class="btn danger" id="declineBtn">Decline</button>
     <button type="button" class="btn primary" id="acceptBtn">Accept</button>
@@ -417,7 +437,7 @@
     senderName: 'Admin',
     certFileName: 'ใบประกาศขอบคุณ.pdf'
   };
-  let SERVER = { certReady: true, telegramReady: true };
+  let SERVER = { certReady: true, telegramReady: true, donationTotal: 0 };
 
   /* ---------- รายการข้อความที่แก้ไขได้ (ค่าเริ่มต้น = ข้อความปัจจุบันในหน้าบริจาค) ---------- */
   const GROUPS = [
@@ -496,13 +516,15 @@
     const find = () => DEMO.donations.find((x) => x.id === payload.id);
     if (action === 'login') return { token: 'demo' };
     if (action === 'logout') return {};
-    if (action === 'init') return JSON.parse(JSON.stringify({ user: 'Admin (ตัวอย่าง)', sender: { name: 'Admin', email: CONFIG.senderEmail }, certReady: true, telegramReady: true, donations: DEMO.donations, config: DEMO.config, templates: DEMO.templates || null }));
-    if (action === 'getSlip') { const d = find(); return { slip: { mime: 'image/svg+xml', url: d.slipUrl } }; }
+    if (action === 'init') return JSON.parse(JSON.stringify({ user: 'Admin (ตัวอย่าง)', sender: { name: 'Admin', email: CONFIG.senderEmail }, certReady: true, telegramReady: true, donations: DEMO.donations, donationTotal: DEMO.donations.length, config: DEMO.config, templates: DEMO.templates || null }));
+    if (action === 'getSlip') { const d = find(); return { slip: { demoUrl: d.slipUrl, size: 12345 } }; }
     if (action === 'decide') { const d = find(); d.status = payload.decision; d.decidedAt = new Date().toISOString(); d.declineReason = payload.reason || ''; return { decidedAt: d.decidedAt }; }
     if (action === 'sendEmail') { const d = find(); const t = new Date().toISOString(); d[KINDS[payload.kind].field] = t; return { sentAt: t }; }
     if (action === 'testEmail') return { to: CONFIG.senderEmail };
     if (action === 'saveConfig') { DEMO.config.texts = payload.texts; return { images: {} }; }
     if (action === 'saveTemplates') { DEMO.templates = payload.templates; return { ok: true }; }
+    if (action === 'allDonations') return { donations: DEMO.donations };
+    if (action === 'deleteDonation') { const d = find(); DEMO.donations = DEMO.donations.filter((x) => String(x.id) !== String(payload.id)); return { deletedId: d.id, amount: d.amount, warning: '' }; }
     if (action === 'exportCsv') return demoCsv(payload.filters || {});
     if (action === 'changePassword') return { token: 'demo' };
     return {};
@@ -641,21 +663,43 @@
     return li;
   }
 
-  function renderRows() {
+  /* แสดงทีละ 100 แถว เพื่อให้หน้าไม่หนืดเมื่อมีข้อมูลมาก (ตัวกรองและการค้นหายังทำกับข้อมูลทั้งหมด) */
+  const ROWS_STEP = 100;
+  let rowsShown = ROWS_STEP;
+  function renderRows(reset) {
+    if (reset !== false) rowsShown = ROWS_STEP;
     refreshCounts();
     const term = $('#q').value.trim().toLowerCase(); const dir = $('#sort').value === 'asc' ? 1 : -1;
     const list = DONATIONS.filter((d) => (statusFilter === 'all' || d.status === statusFilter) && (!term || nameOf(d).toLowerCase().indexOf(term) >= 0))
       .sort((a, b) => dir * (new Date(a.submittedAt) - new Date(b.submittedAt)));
-    const f = document.createDocumentFragment(); list.forEach((d) => f.appendChild(rowEl(d)));
+    const page = list.slice(0, rowsShown);
+    const f = document.createDocumentFragment(); page.forEach((d) => f.appendChild(rowEl(d)));
     $('#rows').replaceChildren(f);
     $('#rowsEmpty').hidden = list.length > 0;
-    $('#listStatus').textContent = 'แสดง ' + list.length + ' จาก ' + DONATIONS.length + ' รายการ';
+    const more = $('#moreRows');
+    more.hidden = page.length >= list.length;
+    more.textContent = 'แสดงเพิ่มอีก ' + Math.min(ROWS_STEP, list.length - page.length) + ' รายการ';
+    const all = $('#loadAll');
+    all.hidden = !(SERVER.donationTotal > DONATIONS.length);
+    all.textContent = 'โหลดรายการเก่าทั้งหมด (' + (SERVER.donationTotal - DONATIONS.length) + ' รายการ)';
+    $('#listStatus').textContent = 'แสดง ' + page.length + ' จาก ' + list.length + ' รายการที่ตรงเงื่อนไข' +
+      (SERVER.donationTotal > DONATIONS.length ? ' (โหลดมาแล้ว ' + DONATIONS.length + ' จากทั้งหมด ' + SERVER.donationTotal + ')' : '');
   }
+  $('#moreRows').addEventListener('click', () => { rowsShown += ROWS_STEP; renderRows(false); });
+  $('#loadAll').addEventListener('click', async () => {
+    const btn = $('#loadAll'); btn.disabled = true; btn.textContent = 'กำลังโหลด…';
+    try {
+      const r = await api('allDonations', {});
+      if (r && Array.isArray(r.donations)) { DONATIONS = r.donations; SERVER.donationTotal = DONATIONS.length; }
+      renderRows();
+    } catch (e) { if (e.code !== 'AUTH') toast('โหลดรายการทั้งหมดไม่สำเร็จ โปรดลองใหม่', true); }
+    finally { btn.disabled = false; }
+  });
   $('#q').addEventListener('input', renderRows);
   $('#sort').addEventListener('change', renderRows);
 
   /* ----- Check dialog ----- */
-  let curId = null; let declineStage = false; let revealed = false; let slipReq = 0;
+  let curId = null; let declineStage = false; let deleteStage = false; let revealed = false; let slipReq = 0;
   const byId = (id) => DONATIONS.find((d) => String(d.id) === String(id));
   function fmtTax(s) { return /^\d{13}$/.test(s) ? [s[0], s.slice(1, 5), s.slice(5, 10), s.slice(10, 12), s[12]].join('-') : s; }
   function maskTax(s) { return /^\d{13}$/.test(s) ? '•-••••-•••••-' + s.slice(10, 12) + '-' + s[12] : '•'.repeat(Math.max(s.length - 3, 0)) + s.slice(-3); }
@@ -665,19 +709,38 @@
 
   async function loadSlip(d) {
     const my = ++slipReq;
-    const img = $('#slipImg'); const cap = $('#slipCap');
+    const img = $('#slipImg'); const cap = $('#slipCap'); const link = $('#slipLink');
     const cached = slipCache[d.id];
     const show = (r) => {
       if (my !== slipReq) return;
-      const src = (r.slip && (r.slip.url || dataUrl(r.slip))) || '';
-      if (src) { img.src = src; img.hidden = false; cap.textContent = ''; } else { img.hidden = true; cap.textContent = 'ไม่พบไฟล์หลักฐานการโอนเงิน'; }
+      link.replaceChildren();
+      const s = r.slip;
+      /* demoUrl ใช้เฉพาะโหมดตัวอย่างในเครื่อง หลังบ้านจริงไม่เคยส่งค่านี้ */
+      const data = dataUrl(s) || (demo && s && s.demoUrl) || '';
+      if (data) {
+        img.src = data; img.hidden = false; cap.textContent = '';
+      } else {
+        img.hidden = true; img.removeAttribute('src');
+        /* บอกสาเหตุจริงที่หลังบ้านส่งมา เพื่อให้แก้ได้ถูกจุด */
+        cap.textContent = (s && (s.error || s.note)) || 'ไม่พบไฟล์หลักฐานการโอนเงิน';
+      }
+      if (s && typeof s.url === 'string' && /^https:\/\//.test(s.url)) {
+        link.append(el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: 'เปิดไฟล์ใน Google Drive' }));
+      }
       const lg = dataUrl(r.logo); const box = $('#chkLogo');
-      if (box) { box.replaceChildren(); if (lg) box.append(el('img', { src: lg, alt: 'โลโก้ที่ผู้บริจาคแนบ', className: 'entity-logo' })); }
+      if (box) {
+        box.replaceChildren();
+        if (lg) box.append(el('img', { src: lg, alt: 'โลโก้ที่ผู้บริจาคแนบ', className: 'entity-logo' }));
+        else if (r.logo && r.logo.error) box.append(el('span', { textContent: r.logo.error }));
+      }
     };
     if (cached) { show(cached); return; }
-    img.hidden = true; img.removeAttribute('src'); cap.textContent = 'กำลังโหลดหลักฐานการโอนเงิน…';
+    img.hidden = true; img.removeAttribute('src'); link.replaceChildren(); cap.textContent = 'กำลังโหลดหลักฐานการโอนเงิน…';
     try { const r = await api('getSlip', { id: d.id }); slipCache[d.id] = r; show(r); }
-    catch (e) { if (my === slipReq && e.code !== 'AUTH') cap.textContent = 'โหลดหลักฐานการโอนเงินไม่สำเร็จ โปรดปิดแล้วกด Check อีกครั้ง'; }
+    catch (e) {
+      if (my !== slipReq || e.code === 'AUTH') return;
+      cap.textContent = (e.message ? 'โหลดหลักฐานการโอนเงินไม่สำเร็จ: ' + e.message : 'โหลดหลักฐานการโอนเงินไม่สำเร็จ โปรดปิดแล้วกด Check อีกครั้ง');
+    }
   }
 
   function fillCheck() {
@@ -711,10 +774,19 @@
     $('#declineBtn').textContent = declineStage ? 'ยืนยัน Decline' : 'Decline';
     $('#declineBox').hidden = !declineStage;
     $('#acceptBtn').textContent = d.status === 'approved' ? 'Accept แล้ว' : 'Accept';
+    /* ลบรายการได้ทุกสถานะ รวมรายการที่ตรวจสอบผ่านแล้วซึ่งถูกยกเลิกภายหลัง */
+    $('#deleteBox').hidden = !deleteStage;
+    $('#delBtn').textContent = deleteStage ? 'ยืนยันลบถาวร' : 'ลบรายการนี้';
+    $('#delIdHint').textContent = String(d.id);
+    $('#delWarn').hidden = !anySent(d);
+    $('#delWarn').textContent = anySent(d)
+      ? 'รายการนี้เคยส่งอีเมลให้ผู้บริจาคแล้ว และใบประกาศขอบคุณที่ส่งไปมีเลขที่รายการ #' + d.id + ' อยู่ หากลบ ระบบจะไม่มีข้อมูลรายการนี้ให้ตรวจสอบนอกจากสำเนาในชีต Deleted'
+      : '';
     if (slipCache[d.id]) { const lg = dataUrl(slipCache[d.id].logo); const box = $('#chkLogo'); if (box && lg) box.replaceChildren(el('img', { src: lg, alt: 'โลโก้ที่ผู้บริจาคแนบ', className: 'entity-logo' })); }
   }
   function openCheck(id) {
-    curId = id; declineStage = false; revealed = false; $('#declineReason').value = ''; $('#chkErr').textContent = '';
+    curId = id; declineStage = false; deleteStage = false; revealed = false;
+    $('#declineReason').value = ''; $('#delConfirmId').value = ''; $('#delReason').value = ''; $('#chkErr').textContent = '';
     fillCheck(); $('#checkDlg').showModal(); loadSlip(byId(id));
   }
   async function decide(decision) {
@@ -732,11 +804,34 @@
       toast(msg, !!(r && r.warning));
     } catch (e) { if (e.code !== 'AUTH') { $('#chkErr').textContent = e.code === 'LOCKED_DECISION' ? e.message : 'ไม่สามารถบันทึกผลได้ โปรดลองใหม่อีกครั้ง'; fillCheck(); } }
   }
+  async function doDelete() {
+    const d = byId(curId);
+    const confirmId = $('#delConfirmId').value.trim();
+    const reason = $('#delReason').value.trim();
+    $('#chkErr').textContent = '';
+    if (confirmId !== String(d.id)) { $('#chkErr').textContent = 'โปรดพิมพ์เลขที่รายการ ' + d.id + ' ให้ตรงเพื่อยืนยันการลบ'; $('#delConfirmId').focus(); return; }
+    if (!reason) { $('#chkErr').textContent = 'โปรดระบุเหตุผลที่ลบรายการนี้'; $('#delReason').focus(); return; }
+    $('#delBtn').disabled = true; $('#delBtn').textContent = 'กำลังลบ…';
+    try {
+      const r = await api('deleteDonation', { id: d.id, confirmId: confirmId, reason: reason });
+      DONATIONS = DONATIONS.filter((x) => String(x.id) !== String(d.id));
+      if (SERVER.donationTotal > 0) SERVER.donationTotal--;
+      delete slipCache[d.id];
+      $('#checkDlg').close(); renderRows();
+      toast('ลบรายการ #' + d.id + ' แล้ว' + ((r && r.warning) ? ' — ' + r.warning : ' (สำเนาอยู่ในชีต Deleted ไฟล์สลิปอยู่ในถังขยะของ Drive)'), !!(r && r.warning));
+    } catch (e) {
+      if (e.code !== 'AUTH') { $('#chkErr').textContent = SERVER_MSG.indexOf(e.code) >= 0 ? e.message : 'ลบรายการไม่สำเร็จ โปรดลองใหม่อีกครั้ง'; }
+    } finally { $('#delBtn').disabled = false; fillCheck(); }
+  }
+  $('#delBtn').addEventListener('click', () => {
+    if (!deleteStage) { deleteStage = true; declineStage = false; fillCheck(); $('#delConfirmId').focus(); }
+    else doDelete();
+  });
   $('#acceptBtn').addEventListener('click', () => decide('approved'));
-  $('#declineBtn').addEventListener('click', () => { if (!declineStage) { declineStage = true; fillCheck(); $('#declineReason').focus(); } else decide('declined'); });
+  $('#declineBtn').addEventListener('click', () => { if (!declineStage) { declineStage = true; deleteStage = false; fillCheck(); $('#declineReason').focus(); } else decide('declined'); });
   $('#chkClose').addEventListener('click', () => $('#checkDlg').close());
   $('#chkX').addEventListener('click', () => $('#checkDlg').close());
-  $('#checkDlg').addEventListener('close', () => { revealed = false; slipReq++; $('#slipImg').removeAttribute('src'); });
+  $('#checkDlg').addEventListener('close', () => { revealed = false; slipReq++; $('#slipImg').removeAttribute('src'); $('#slipLink').replaceChildren(); });
 
   /* ----- ส่งอีเมล (ข้อความจากเมนูแม่แบบอีเมล) ----- */
   function contactText() {
@@ -1172,7 +1267,7 @@
     try {
       const data = await api('init');
       DONATIONS = data.donations || []; $('#adminName').textContent = data.user || 'Admin';
-      SERVER = { certReady: data.certReady !== false, telegramReady: data.telegramReady !== false };
+      SERVER = { certReady: data.certReady !== false, telegramReady: data.telegramReady !== false, donationTotal: typeof data.donationTotal === 'number' ? data.donationTotal : DONATIONS.length };
       if (data.sender) { CONFIG.senderName = data.sender.name || CONFIG.senderName; CONFIG.senderEmail = data.sender.email || CONFIG.senderEmail; }
       const missing = [];
       if (!SERVER.certReady) missing.push('แม่แบบใบประกาศขอบคุณ (CERT_SLIDE_ID) ทำให้ยังส่งปุ่ม Email ไม่ได้');

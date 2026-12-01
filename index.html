@@ -6,7 +6,9 @@
 <title>บริจาคทุนการศึกษา คณะวิทยาศาสตร์และเทคโนโลยี มทร.รัตนโกสินทร์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap" rel="stylesheet">
+<!-- โหลดฟอนต์แบบไม่ขวางการแสดงผล: หน้าเว็บขึ้นก่อน แล้วฟอนต์ค่อยมาแทน -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap"></noscript>
 <style>
   :root {
     --ink: #12273b;
@@ -696,6 +698,9 @@
     const lf = ent ? logoIn.files[0] : null;
     const slipData = await Site.compressImage(slip.files[0], { maxDim: 2000, quality: 0.85, mime: 'image/jpeg', keepBelow: 900 * 1024, maxBytes: 5 * 1024 * 1024 });
     const logoData = lf ? await Site.compressImage(lf, { maxDim: 512, mime: 'image/png', keepBelow: 300 * 1024, maxBytes: 2 * 1024 * 1024 }) : null;
+    /* รูปย่อ 128px สำหรับหน้ารายนามผู้บริจาค (ฝังไปกับข้อมูล จึงแสดงได้ทุกครั้งโดยไม่ต้องแชร์ไฟล์ Drive)
+       ใช้ JPEG บนพื้นขาวเพราะกรอบโลโก้ในหน้ารายนามพื้นหลังขาว และเล็กกว่า PNG หลายเท่า */
+    const logoThumb = lf ? await Site.compressImage(lf, { maxDim: 128, quality: 0.82, mime: 'image/jpeg', keepBelow: 0, maxBytes: 2 * 1024 * 1024 }).catch(() => null) : null;
     const payload = {
       amount: parseInt(amountInput.value, 10),
       transferDate: dateInput.value,
@@ -713,7 +718,8 @@
       consent: $('#consent').checked,
       website: $('#website').value,
       slip: { type: slipData.type, data: slipData.data },
-      entityLogo: logoData ? { type: logoData.type, data: logoData.data } : null
+      entityLogo: logoData ? { type: logoData.type, data: logoData.data } : null,
+      entityLogoThumb: logoThumb ? { type: logoThumb.type, data: logoThumb.data } : null
     };
     return Site.post('submit', payload);
   }

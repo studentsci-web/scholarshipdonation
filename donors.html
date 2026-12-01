@@ -6,7 +6,9 @@
 <title>รายนามผู้บริจาคทุนการศึกษา คณะวิทยาศาสตร์และเทคโนโลยี มทร.รัตนโกสินทร์</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap" rel="stylesheet">
+<!-- โหลดฟอนต์แบบไม่ขวางการแสดงผล: หน้าเว็บขึ้นก่อน แล้วฟอนต์ค่อยมาแทน -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap" media="print" onload="this.media='all';this.onload=null">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@600;700&display=swap"></noscript>
 <style>
   :root {
     --ink: #12273b;
@@ -401,34 +403,72 @@
     return data;
   }
 
+  /* แคชในเบราว์เซอร์ของผู้เข้าชมแต่ละคน: แสดงรายนามครั้งก่อนทันที แล้วค่อยดึงข้อมูลใหม่มาแทน
+     ทำให้ผู้ที่เข้าซ้ำไม่ต้องรอ Apps Script ตอบ ถ้าเบราว์เซอร์ไม่ให้ใช้ที่เก็บข้อมูลก็ทำงานได้ตามปกติ */
+  const CACHE_KEY = 'donors:v1';
+  const CACHE_MAX_AGE = 24 * 3600 * 1000;
+  function readCache() {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || !o.at || Date.now() - o.at > CACHE_MAX_AGE) return null;
+      return o.data;
+    } catch (e) { return null; }
+  }
+  function writeCache(data) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data: data })); } catch (e) { /* เต็มหรือถูกปิด ไม่เป็นไร */ }
+  }
+
   async function load() {
-    $('#loading').hidden = false;
-    $('#error').hidden = true;
-    $('#empty').hidden = true;
-    ['#entBlock', '#perBlock', '#noMatch'].forEach((s) => ($(s).hidden = true));
-    $('#summary').hidden = true; $('#controls').hidden = true; $('#privacyNote').hidden = true;
-    $('#status').textContent = '';
+    /* รอบแรก: ถ้าเคยเข้าหน้านี้แล้ว ให้แสดงรายนามครั้งก่อนทันที ไม่ต้องรอเซิร์ฟเวอร์
+       แล้วค่อยดึงข้อมูลใหม่มาแทนเบื้องหลัง (ผู้เข้าชมซ้ำจึงเห็นหน้าเว็บทันที) */
+    let shownFromCache = false;
+    if (!demo && !ALL.length) {
+      const cached = readCache();
+      if (cached) {
+        try { paint(cached); shownFromCache = ALL.length > 0; }
+        catch (e) { ALL = []; }                       /* ข้อมูลเก่าใช้ไม่ได้ ก็รอข้อมูลใหม่ */
+      }
+    }
+    if (!shownFromCache) {
+      $('#loading').hidden = false;
+      $('#error').hidden = true;
+      $('#empty').hidden = true;
+      ['#entBlock', '#perBlock', '#noMatch'].forEach((s) => ($(s).hidden = true));
+      $('#summary').hidden = true; $('#controls').hidden = true; $('#privacyNote').hidden = true;
+      $('#status').textContent = '';
+    }
     try {
       const data = await fetchData();
-      const list = Array.isArray(data) ? data : (data && Array.isArray(data.donors) ? data.donors : null);
-      if (!list) throw new Error('bad data');
-      UPDATED = (data && data.updatedAt) || '';
-      ALL = list.filter(isShown).map(normalize)
-        .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
-      $('#loading').hidden = true;
-      if (!ALL.length) { $('#empty').hidden = false; return; }
-      const total = typeof data.total === 'number' ? data.total : ALL.reduce((s, d) => s + d.amount, 0);
-      const anonCount = typeof data.anonCount === 'number' ? data.anonCount : ALL.filter((d) => d.anon).length;
-      $('#sumCount').textContent = baht(ALL.length);
-      $('#sumAnon').textContent = baht(anonCount);
-      $('#sumTotal').textContent = baht(total);
-      $('#sumUpdated').textContent = thaiDate(UPDATED) || '–';
-      $('#summary').hidden = false; $('#controls').hidden = false; $('#privacyNote').hidden = false;
-      render(true);
+      paint(data);
+      if (!demo) writeCache(data);
     } catch (e) {
       $('#loading').hidden = true;
-      $('#error').hidden = false;
+      /* ถ้าแสดงข้อมูลจากแคชไว้แล้ว ไม่ต้องขึ้นข้อความผิดพลาดทับของที่ผู้ใช้กำลังอ่าน */
+      if (!ALL.length) $('#error').hidden = false;
     }
+  }
+
+  /* วาดหน้าจากข้อมูลชุดหนึ่ง (ใช้ได้ทั้งข้อมูลจากแคชและข้อมูลใหม่) */
+  function paint(data) {
+    const list = Array.isArray(data) ? data : (data && Array.isArray(data.donors) ? data.donors : null);
+    if (!list) throw new Error('bad data');
+    UPDATED = (data && data.updatedAt) || '';
+    ALL = list.filter(isShown).map(normalize)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
+    $('#loading').hidden = true;
+    $('#error').hidden = true;
+    if (!ALL.length) { $('#empty').hidden = false; return; }
+    $('#empty').hidden = true;
+    const total = typeof data.total === 'number' ? data.total : ALL.reduce((s, d) => s + d.amount, 0);
+    const anonCount = typeof data.anonCount === 'number' ? data.anonCount : ALL.filter((d) => d.anon).length;
+    $('#sumCount').textContent = baht(ALL.length);
+    $('#sumAnon').textContent = baht(anonCount);
+    $('#sumTotal').textContent = baht(total);
+    $('#sumUpdated').textContent = thaiDate(UPDATED) || '–';
+    $('#summary').hidden = false; $('#controls').hidden = false; $('#privacyNote').hidden = false;
+    render(true);
   }
 
   /* ---------- แสดงผล ---------- */
