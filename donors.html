@@ -248,6 +248,7 @@
       คณะวิทยาศาสตร์และเทคโนโลยีขอขอบพระคุณผู้มีอุปการคุณทุกท่านที่ร่วมสนับสนุนกองทุนการศึกษา
       โดยแสดงเฉพาะรายการที่เจ้าหน้าที่ตรวจสอบการโอนเงินเรียบร้อยแล้ว
     </p>
+    <p class="note" id="rangeNote" hidden></p>
   </section>
 
   <dl class="summary" id="summary" aria-label="สรุปผลการบริจาค" hidden>
@@ -405,7 +406,7 @@
 
   /* แคชในเบราว์เซอร์ของผู้เข้าชมแต่ละคน: แสดงรายนามครั้งก่อนทันที แล้วค่อยดึงข้อมูลใหม่มาแทน
      ทำให้ผู้ที่เข้าซ้ำไม่ต้องรอ Apps Script ตอบ ถ้าเบราว์เซอร์ไม่ให้ใช้ที่เก็บข้อมูลก็ทำงานได้ตามปกติ */
-  const CACHE_KEY = 'donors:v1';
+  const CACHE_KEY = 'donors:v2';
   const CACHE_MAX_AGE = 24 * 3600 * 1000;
   function readCache() {
     try {
@@ -450,6 +451,17 @@
     }
   }
 
+  /* ข้อความบอกช่วงวันที่ที่แสดง (เมื่อ Admin กำหนดช่วงไว้) */
+  function paintRange(r) {
+    const n = $('#rangeNote');
+    const from = r && /^\d{4}-\d{2}-\d{2}$/.test(r.from || '') ? r.from : '';
+    const to = r && /^\d{4}-\d{2}-\d{2}$/.test(r.to || '') ? r.to : '';
+    if (!from && !to) { n.hidden = true; n.textContent = ''; return; }
+    n.textContent = 'แสดงรายนามผู้บริจาค' + (from && to ? 'ระหว่างวันที่ ' + thaiDate(from) + ' ถึง ' + thaiDate(to)
+      : from ? 'ตั้งแต่วันที่ ' + thaiDate(from) : 'ถึงวันที่ ' + thaiDate(to));
+    n.hidden = false;
+  }
+
   /* วาดหน้าจากข้อมูลชุดหนึ่ง (ใช้ได้ทั้งข้อมูลจากแคชและข้อมูลใหม่) */
   function paint(data) {
     const list = Array.isArray(data) ? data : (data && Array.isArray(data.donors) ? data.donors : null);
@@ -459,7 +471,14 @@
       .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
     $('#loading').hidden = true;
     $('#error').hidden = true;
-    if (!ALL.length) { $('#empty').hidden = false; return; }
+    paintRange(data && data.range);
+    if (!ALL.length) {
+      /* ไม่มีรายการ: ซ่อนสรุปและรายนามเดิมที่อาจเพิ่งวาดจากแคชในเบราว์เซอร์ด้วย */
+      ['#summary', '#controls', '#privacyNote', '#entBlock', '#perBlock', '#noMatch'].forEach((s) => ($(s).hidden = true));
+      $('#entList').replaceChildren(); $('#perList').replaceChildren();
+      $('#empty').hidden = false;
+      return;
+    }
     $('#empty').hidden = true;
     const total = typeof data.total === 'number' ? data.total : ALL.reduce((s, d) => s + d.amount, 0);
     const anonCount = typeof data.anonCount === 'number' ? data.anonCount : ALL.filter((d) => d.anon).length;

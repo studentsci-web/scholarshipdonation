@@ -474,7 +474,9 @@
     ]},
     { id: 'donors', title: 'หน้ารายนามผู้บริจาค', fields: [
       { k: 'donorsTitle', l: 'หัวข้อ', d: 'รายนามผู้บริจาคทุนการศึกษา' },
-      { k: 'donorsIntro', l: 'ข้อความอธิบาย', area: 1, d: 'คณะวิทยาศาสตร์และเทคโนโลยีขอขอบพระคุณผู้มีอุปการคุณทุกท่านที่ร่วมสนับสนุนกองทุนการศึกษา โดยแสดงเฉพาะรายการที่เจ้าหน้าที่ตรวจสอบการโอนเงินเรียบร้อยแล้ว และผู้บริจาคได้อนุญาตให้เผยแพร่' }
+      { k: 'donorsIntro', l: 'ข้อความอธิบาย', area: 1, d: 'คณะวิทยาศาสตร์และเทคโนโลยีขอขอบพระคุณผู้มีอุปการคุณทุกท่านที่ร่วมสนับสนุนกองทุนการศึกษา โดยแสดงเฉพาะรายการที่เจ้าหน้าที่ตรวจสอบการโอนเงินเรียบร้อยแล้ว' },
+      { k: 'donorsFrom', l: 'แสดงรายนามตั้งแต่วันที่', d: '', kind: 'date', h: 'เว้นว่าง = ไม่จำกัดวันเริ่มต้น นับตามวันที่โอนเงิน' },
+      { k: 'donorsTo', l: 'แสดงรายนามถึงวันที่', d: '', kind: 'date', h: 'เว้นว่าง = ไม่จำกัดวันสิ้นสุด นับตามวันที่โอนเงิน' }
     ]}
   ];
   const FIELDS = GROUPS.flatMap((g) => g.fields.map((f) => Object.assign({ g: g.id }, f)));
@@ -970,17 +972,32 @@
       const body = el('div', { className: 'grp-body' });
       g.fields.forEach((f) => {
         const id = 'f-' + f.k; const val = Object.prototype.hasOwnProperty.call(texts, f.k) ? texts[f.k] : f.d;
-        const input = f.area ? el('textarea', { id, value: val, maxLength: 600 }) : el('input', { id, type: 'text', value: val, maxLength: 200 });
+        const input = f.area ? el('textarea', { id, value: val, maxLength: 600 }) : el('input', f.kind === 'date' ? { id, type: 'date', value: /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : '' } : { id, type: 'text', value: val, maxLength: 200 });
         input.dataset.k = f.k; input.setAttribute('aria-describedby', 'hp-' + f.k + ' er-' + f.k);
-        input.addEventListener('input', () => { setDirty(true); input.removeAttribute('aria-invalid'); $('#er-' + f.k).textContent = ''; updateMissing(); });
+        input.addEventListener('input', () => { setDirty(true); input.removeAttribute('aria-invalid'); $('#er-' + f.k).textContent = ''; updateMissing(); if (f.kind === 'date') rangePreview(); });
+        if (f.kind === 'date') input.addEventListener('change', rangePreview);
         const need = el('span', { className: 'need', textContent: 'ยังไม่ได้กรอก' }); need.id = 'nd-' + f.k;
         const help = el('p', { className: 'help', textContent: f.h || '' }); help.id = 'hp-' + f.k;
         const er = el('p', { className: 'err' }); er.id = 'er-' + f.k; er.setAttribute('role', 'alert');
         body.append(el('div', { className: 'fld' }, [el('label', { htmlFor: id }, [f.l, need]), input, help, er]));
       });
+      if (g.id === 'donors') {
+        const prev = el('p', { className: 'help', id: 'rangePreview', role: 'status' });
+        const clr = el('button', { type: 'button', className: 'btn', textContent: 'แสดงทั้งหมด (ล้างช่วงวันที่)' });
+        clr.addEventListener('click', () => { $('#f-donorsFrom').value = ''; $('#f-donorsTo').value = ''; setDirty(true); rangePreview(); });
+        body.append(prev, clr);
+      }
       det.append(body); root.append(det);
     });
-    updateMissing();
+    updateMissing(); rangePreview();
+  }
+  /* สรุปช่วงวันที่ที่จะแสดงเป็นภาษาไทย (ปี พ.ศ.) ให้ Admin ตรวจก่อนกดบันทึก */
+  function rangePreview() {
+    const p = $('#rangePreview'); if (!p) return;
+    const f = ($('#f-donorsFrom') || {}).value || '', t = ($('#f-donorsTo') || {}).value || '';
+    const th = (iso) => { const a = iso.split('-').map(Number); return new Date(a[0], a[1] - 1, a[2]).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }); };
+    p.textContent = !f && !t ? 'ขณะนี้: แสดงผู้บริจาคทุกรายการที่ตรวจสอบแล้ว'
+      : 'หน้ารายนามจะแสดง: ' + (f && t ? th(f) + ' – ' + th(t) : f ? 'ตั้งแต่ ' + th(f) : 'ถึง ' + th(t));
   }
   function textVal(k) { const e = $('#f-' + k); return e ? e.value.trim() : ''; }
   function updateMissing() {
@@ -1003,8 +1020,11 @@
       if (f.kind === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) bad(f.k, 'รูปแบบอีเมลไม่ถูกต้อง โปรดตรวจสอบอีกครั้ง');
       if (f.kind === 'url' && !/^https:\/\/[^\s]+$/i.test(v)) bad(f.k, 'ลิงก์ต้องขึ้นต้นด้วย https:// และไม่มีช่องว่าง');
       if (f.kind === 'acct') { const digits = v.replace(/-/g, ''); if (!/^[\d-]+$/.test(v) || digits.length < 10 || digits.length > 15) bad(f.k, 'เลขที่บัญชีต้องเป็นตัวเลข 10–15 หลัก (ใส่เครื่องหมายขีดได้)'); }
+      if (f.kind === 'date' && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) bad(f.k, 'รูปแบบวันที่ไม่ถูกต้อง');
       if (f.kind === 'days' && !(/^\d+$/.test(v) && +v >= 1 && +v <= 60)) bad(f.k, 'โปรดระบุตัวเลขจำนวนวันทำการระหว่าง 1 ถึง 60');
     });
+    const df = textVal('donorsFrom'), dt = textVal('donorsTo');
+    if (df && dt && df > dt) bad('donorsTo', 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่มต้น');
     return first;
   }
 
